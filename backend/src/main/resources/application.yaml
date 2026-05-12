@@ -29,6 +29,12 @@ spring:
 server:
   port: 8080
 
+app:
+  jwt:
+    secret: 66ecaa7d644ffd5613481b2c2fe6e4d61815716b41524c07c6b75ca15aef4540
+    expiration-ms: 900000
+    refresh-expiration-ms: 604800000
+
 logging:
   level:
     com.nutrition: DEBUG

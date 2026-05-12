@@ -35,9 +35,9 @@ Living reference — updated as domain model decisions are finalized.
 | Column | Type | Constraints | Notes |
 |---|---|---|---|
 | `id` | `BIGSERIAL` | `PK` | |
-| `email` | `VARCHAR(255)` | `NOT NULL UNIQUE` | Login identifier |
+| `email` | `VARCHAR(50)` | `NOT NULL UNIQUE` | Login identifier |
 | `password_hash` | `VARCHAR(255)` | `NOT NULL` | Bcrypt hash |
-| `display_name` | `VARCHAR(100)` | `NOT NULL` | Shown in UI |
+| `display_name` | `VARCHAR(50)` | `NOT NULL` | Shown in UI |
 | `timezone` | `VARCHAR(50)` | `NOT NULL` | e.g. `Europe/Istanbul` — required for daily boundary calculations |
 | `created_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT now()` | |
 | `updated_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT now()` | |

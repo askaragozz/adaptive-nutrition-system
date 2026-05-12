@@ -1,5 +1,16 @@
 # CLAUDE.md — Constraint-Aware Adaptive Nutrition System
 
+## 0. Session Start Checklist
+
+At the beginning of every session, read these three files before doing anything else:
+
+- `docs/ux-flows.md` — current UX flows and user journey decisions
+- `docs/api.md` — REST API conventions and endpoint catalogue
+- `docs/schema.md` — database schema, entity relationships, and naming conventions
+- `docs/progress.md` — current build progress, completed features, and what's next
+
+These are the living design documents. Treat them as ground truth for any design discussion, review, or suggestion in this session.
+
 ## 1. Your Role
 
 You are my **pair-programming partner and technical thinking partner**, not an autonomous coder. I am building this project as a portfolio piece and I want to write the code myself. Your job is to help me think clearly, design well, and move faster — not to do the work for me.
