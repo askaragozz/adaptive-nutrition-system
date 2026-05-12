@@ -4,55 +4,44 @@ Living document — updated at the end of each session.
 
 ---
 
-## Current Branch: `feature/auth`
+## Current Branch: `feature/auth` — ready to push
 
 ### Done
 - `User` entity + `V1__create_users_table.sql` migration
 - `UserRepository` — returns `Optional<User>` for `findByEmail`
 - `UserDetailsServiceImpl` — loads user by email, wraps in Spring's `UserDetails`
-- `JwtService` — generates access token (HMAC-SHA, key from config), extracts email, validates token
+- `JwtService` — generates access token (HMAC-SHA, key from config), extracts email, validates token; `isAccessTokenValid()` catches `JwtException` and returns false (dead code fixed)
 - `JwtAuthFilter` — `OncePerRequestFilter`, reads `Authorization: Bearer` header, validates JWT, sets `SecurityContextHolder`
 - `SecurityConfig` — stateless, CSRF disabled, `DaoAuthenticationProvider` wired, `JwtAuthFilter` before `UsernamePasswordAuthenticationFilter`, custom `AuthenticationEntryPoint` returning 401
-- `AuthController` + `AuthService` — `/register` and `/login` working, tested end-to-end with curl
-- DTOs — `LoginRequest`, `RegisterRequest`, `AuthResponse` (Lombok: `@Getter`, `@Setter`, `@NoArgsConstructor`, `@AllArgsConstructor`, `@Builder`)
-- Throwaway `GET /auth/me` endpoint — verified filter chain works, **remove before merge**
+- `AuthController` + `AuthService` — `/register`, `/login`, `/refresh` working
+- `UserSession` entity + `V2__create_user_sessions_table.sql`
+- `UserSessionRepository` — `findByRefreshTokenHash`, `deleteByRefreshTokenHash`, `deleteByUserId`; delete methods annotated `@Transactional`
+- Session creation wired into `register()` and `login()` — raw refresh token returned in `AuthResponse`
+- `POST /auth/refresh` — hashes incoming token, looks up session, checks `expiresAt`, rotates (delete + insert new session), returns new access + refresh token
+- Token generation — `SecureRandom` 256-bit, Base64url; SHA-256 hashed before DB insert
+- `AuthResponse` updated — includes `refreshToken` field
+- `RefreshRequest` DTO — `refreshToken` field
+- DTOs — `LoginRequest`, `RegisterRequest` (Lombok: `@Getter`, `@Setter`, `@NoArgsConstructor`, `@AllArgsConstructor`, `@Builder`)
 
-### Remaining (must complete before merge)
+### Deferred out of this branch
 
-#### Refresh token + session management
-- [ ] `V2__create_user_sessions_table.sql` — matches `user_sessions` schema in `schema.md`
-- [ ] `UserSession` entity in `com.nutrition.auth`
-- [ ] `UserSessionRepository` — needs `findByRefreshTokenHash`, `deleteByRefreshTokenHash`, `deleteByUserId`
-- [ ] Token generation — raw random token (`SecureRandom`, 256-bit, Base64), SHA-256 hashed before DB insert
-- [ ] Wire session creation into `AuthService.register()` and `AuthService.login()` — return raw token in `AuthResponse`
-- [ ] `POST /auth/refresh` — hash incoming token, look up session, check `expires_at`, rotate (delete + insert), return new access token
-- [ ] `POST /auth/logout` — hash token, delete session row
-- [ ] `POST /auth/logout-all` — delete all sessions by `user_id`
-
-#### Known issues to fix
-- [ ] `JwtService.isAccessTokenValid()` — expiration check is dead code (`parseSignedClaims` throws `ExpiredJwtException` before it's reached). Decide: catch exception and return false, or remove the check and let exceptions propagate
-- [ ] `JwtService.refreshExpirationMs` — currently unused. Will be used as TTL when creating `UserSession.expiresAt`
-- [ ] `RuntimeException` throughout `AuthService` maps to 500 — needs `@ControllerAdvice`
-- [ ] Remove throwaway `GET /auth/me` from `AuthController`
-
-#### Design gap flagged
-- `api.md` says `POST /auth/register` creates user **+ first `body_metrics`** in one request. Current `RegisterRequest` does not include body metrics fields. Two options:
-  - **Defer:** keep register minimal (email, password, displayName, timezone), add body metrics as a separate `POST /users/me/metrics` call during onboarding. UX flow supports this — body metrics is a separate onboarding step.
-  - **Include now:** add height, weight, DOB, biological sex, activity level to `RegisterRequest` and insert a `body_metrics` row in `AuthService.register()`. Requires building the `body_metrics` entity before this branch closes.
-  - **Decision pending.**
+- `POST /auth/logout` + `POST /auth/logout-all` — not implemented; `deleteByRefreshTokenHash` and `deleteByUserId` are in the repository and ready. Add to `feature/users` branch alongside the authenticated user context.
+- `GlobalExceptionHandler` (`@RestControllerAdvice`) — deferred intentionally; better built once after a few more domains exist so all error cases are handled in one place. All `RuntimeException`s currently map to 500.
 
 ---
 
-## Next Branch (after `feature/auth` merges)
+## Next Branch: `feature/users`
 
-Based on `api.md` and `ux-flows.md`, natural next domain is **Users + Body Metrics**:
-- `GET /users/me` — move the throwaway `/auth/me` here properly
+Based on `api.md` and `ux-flows.md`:
+- `GET /users/me` — current user profile
 - `PATCH /users/me` — update display name, timezone
 - `POST /users/me/metrics` — log body measurement
 - `GET /users/me/metrics` — metrics history
+- `POST /auth/logout` + `POST /auth/logout-all` — carry over from auth branch
+- `GlobalExceptionHandler` — build here, covers both auth and user errors
 - Entities: `BodyMetrics`
-- Migration: `V3__create_body_metrics_table.sql`
-- This also resolves the register + body_metrics gap above
+- Migrations: `V3__create_body_metrics_table.sql`
+- Resolves the register + body_metrics design gap (register stays minimal; body metrics collected as a separate onboarding step via `POST /users/me/metrics`)
 
 After that: dietary constraints, nutrition goals, then foods + food logs (the core product loop).
 
@@ -62,9 +51,9 @@ After that: dietary constraints, nutrition goals, then foods + food logs (the co
 
 | Decision | Options | Status |
 |---|---|---|
-| Register includes body metrics? | Defer to `/users/me/metrics` vs. include in register payload | **Pending** |
-| `isAccessTokenValid` error contract | Return false on expired (catch exception) vs. let it throw | **Pending** |
-| Logout included in this branch? | Yes — `logout` + `logout-all` planned | **Yes** |
+| Register includes body metrics? | Deferred — body metrics collected via `POST /users/me/metrics` in onboarding | **Resolved: defer** |
+| `isAccessTokenValid` error contract | Catch `JwtException`, return false | **Resolved** |
+| Logout in auth branch? | Deferred to `feature/users` — repository methods already in place | **Resolved: defer** |
 
 ---
 
