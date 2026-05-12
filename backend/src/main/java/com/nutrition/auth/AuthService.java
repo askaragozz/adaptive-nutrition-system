@@ -3,10 +3,13 @@ package com.nutrition.auth;
 import com.nutrition.auth.dto.request.LoginRequest;
 import com.nutrition.auth.dto.request.RegisterRequest;
 import com.nutrition.auth.dto.response.AuthResponse;
+import com.nutrition.common.exception.AppException;
 import com.nutrition.common.security.JwtService;
 import com.nutrition.user.User;
 import com.nutrition.user.UserRepository;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -42,7 +45,7 @@ public class AuthService {
         boolean isEmailTaken = userRepository.findByEmail(email).isPresent();
 
         if (isEmailTaken) {
-            throw new RuntimeException("Invalid email or Password");
+            throw new AppException(HttpStatus.CONFLICT, "Email already exists");
         }
         String hashedPassword = passwordEncoder.encode(registerRequest.getPassword());
         User user = new User();
@@ -62,7 +65,7 @@ public class AuthService {
 
     public AuthResponse login(LoginRequest loginRequest) {
         User user = userRepository.findByEmail(loginRequest.getEmail())
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new AppException(HttpStatus.UNAUTHORIZED, "User not found"));
 
         if (passwordEncoder.matches(loginRequest.getPassword(), user.getPasswordHash())) {
             userSessionRepository.deleteByUserId(user.getId());
@@ -74,20 +77,20 @@ public class AuthService {
             String accessToken = jwtService.generateAccessToken(user.getEmail());
             return AuthResponse.builder().accessToken(accessToken).refreshToken(refreshToken).build();
         } else {
-            throw new RuntimeException("Invalid Password");
+            throw new AppException(HttpStatus.UNAUTHORIZED, "Invalid Password");
         }
     }
 
     public AuthResponse refresh(String refreshToken) {
         UserSession userSession = userSessionRepository.findByRefreshTokenHash(hashToken(refreshToken))
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new AppException(HttpStatus.UNAUTHORIZED, "Invalid Refresh Token"));
 
         if (userSession.getExpiresAt().isBefore(Instant.now())){
             userSessionRepository.deleteByRefreshTokenHash(userSession.getRefreshTokenHash());
-            throw new RuntimeException("Refresh token expired");
+            throw new AppException(HttpStatus.UNAUTHORIZED, "Refresh token expired");
         } else {
             User user = userRepository.findById(userSession.getUserId())
-                    .orElseThrow(() -> new RuntimeException("User not found"));
+                    .orElseThrow(() -> new AppException(HttpStatus.UNAUTHORIZED, "User not found"));
             String accessToken = jwtService.generateAccessToken(user.getEmail());
             userSessionRepository.deleteByRefreshTokenHash(userSession.getRefreshTokenHash());
             String newRefreshToken = generateRefreshToken();
@@ -95,6 +98,20 @@ public class AuthService {
             userSessionRepository.save(newUserSession);
             return AuthResponse.builder().accessToken(accessToken).refreshToken(newRefreshToken).build();
         }
+    }
+
+    public void logout(String refreshToken) {
+        userSessionRepository.deleteByRefreshTokenHash(hashToken(refreshToken));
+
+    }
+
+    public void logoutAll() {
+        String email = SecurityContextHolder.getContext().getAuthentication().getName();
+
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new AppException(HttpStatus.UNAUTHORIZED, "User not found"));
+
+        userSessionRepository.deleteByUserId(user.getId());
     }
 
 
@@ -114,7 +131,7 @@ public class AuthService {
             byte[] hashBytes = digest.digest(rawToken.getBytes(StandardCharsets.UTF_8));
             return Base64.getUrlEncoder().withoutPadding().encodeToString(hashBytes);
         } catch( NoSuchAlgorithmException e){
-            throw new RuntimeException("SHA-256 not available", e);
+            throw new AppException(HttpStatus.INTERNAL_SERVER_ERROR, "SHA-256 not available");
         }
     }
 

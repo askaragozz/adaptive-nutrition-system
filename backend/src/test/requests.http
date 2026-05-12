@@ -1,0 +1,118 @@
+### ─── REGISTER ────────────────────────────────────────────────
+
+### Register - happy path (expect 200)
+POST http://localhost:8080/api/v1/auth/register
+Content-Type: application/json
+
+{
+  "email": "test@example.com",
+  "password": "secret123",
+  "displayName": "Test User",
+  "timezone": "UTC"
+}
+
+### Register - duplicate email (expect 409)
+POST http://localhost:8080/api/v1/auth/register
+Content-Type: application/json
+
+{
+  "email": "test@example.com",
+  "password": "secret123",
+  "displayName": "Test User",
+  "timezone": "UTC"
+}
+
+### Register - validation error: blank email (expect 400)
+POST http://localhost:8080/api/v1/auth/register
+Content-Type: application/json
+
+{
+  "email": "",
+  "password": "secret123",
+  "displayName": "Test User",
+  "timezone": "UTC"
+}
+
+### ─── LOGIN ───────────────────────────────────────────────────
+
+### Login - happy path (expect 200)
+POST http://localhost:8080/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "email": "test@example.com",
+  "password": "secret123"
+}
+
+### Login - wrong password (expect 401)
+POST http://localhost:8080/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "email": "test@example.com",
+  "password": "wrongpassword"
+}
+
+### Login - unknown email (expect 401)
+POST http://localhost:8080/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "email": "nobody@example.com",
+  "password": "secret123"
+}
+
+### ─── REFRESH ─────────────────────────────────────────────────
+
+### Refresh - paste refreshToken from login response (expect 200 + new tokens)
+POST http://localhost:8080/api/v1/auth/refresh
+Content-Type: application/json
+
+{
+  "refreshToken": "GI0bLZN-o1jh-VT5W01aV9DP5XYqCPG0UO-CWCUs_Kk"
+}
+
+### Refresh - reuse old token after rotation (expect 401)
+POST http://localhost:8080/api/v1/auth/refresh
+Content-Type: application/json
+
+{
+  "refreshToken": "GI0bLZN-o1jh-VT5W01aV9DP5XYqCPG0UO-CWCUs_Kk"
+}
+
+### Refresh - invalid token (expect 401)
+POST http://localhost:8080/api/v1/auth/refresh
+Content-Type: application/json
+
+{
+  "refreshToken": "thisisnotavalidtoken"
+}
+
+### ─── LOGOUT ──────────────────────────────────────────────────
+
+### Logout - invalidate current session (expect 204)
+POST http://localhost:8080/api/v1/auth/logout
+Content-Type: application/json
+Authorization: Bearer eyJhbGciOiJIUzM4NCJ9.eyJzdWIiOiJ0ZXN0QGV4YW1wbGUuY29tIiwiZXhwIjoxNzc4NTk2NTUzfQ.6RTX_WfCsdmDlhnXAyhYW6S6wqj-1G4wDg4Ho3QQ9PNCNTV7J8BJzDIQDFolCK8v
+
+{
+  "refreshToken": "v8UCDLrYvS94ex-zQppeO9ezISUgEgmyUZLKVL35XX8"
+}
+
+### Logout - no auth header (expect 401)
+POST http://localhost:8080/api/v1/auth/logout
+Content-Type: application/json
+
+{
+  "refreshToken": "hpjQFJ2KdYNj-cFDLDLMpI_tUijmZNGrEbfv6d-17Vg"
+}
+
+### ─── LOGOUT ALL ──────────────────────────────────────────────
+
+### Logout-all - invalidate all sessions (expect 204)
+POST http://localhost:8080/api/v1/auth/logout-all
+Authorization: Bearer eyJhbGciOiJIUzM4NCJ9.eyJzdWIiOiJ0ZXN0QGV4YW1wbGUuY29tIiwiZXhwIjoxNzc4NTk2NTc5fQ.Hokjn22kIgMOGhZpl2-5JniXqpZqVCbkMHlJYpukswWetq_mKPIAhT_r4iyBGmFQ
+
+
+### Logout-all - no auth header (expect 401)
+POST http://localhost:8080/api/v1/auth/logout-all
